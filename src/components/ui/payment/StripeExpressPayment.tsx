@@ -7,7 +7,12 @@ import { AiOutlineLoading3Quarters } from "react-icons/ai";
 
 import { cardChargeCents, eurosToCents } from "@/common/cardPayment";
 import getStripe from "@/common/get-stripejs";
+import {
+  PAYMENT_BUTTON_HEIGHT_PX,
+  PAYMENT_BUTTON_WIDTH_CLASS,
+} from "@/components/ui/payment/paymentButton";
 import { clientEnv } from "@/env/client.mjs";
+import { cn } from "@/lib/utils";
 import { createStripeDepositAction } from "@/server/actions/transaction/stripeDeposit";
 import {
   Elements,
@@ -66,17 +71,20 @@ const PaymentElement = ({ creditEuros, onPaid }: Props) => {
   const stripe = useStripe();
   const elements = useElements();
 
-  const elementStyles = cva("flex w-full max-w-[25rem] flex-col gap-4 px-3", {
-    variants: {
-      visible: {
-        true: "",
-        false: "hidden",
+  const elementStyles = cva(
+    cn("flex flex-col gap-4", PAYMENT_BUTTON_WIDTH_CLASS),
+    {
+      variants: {
+        visible: {
+          true: "",
+          false: "hidden",
+        },
       },
     },
-  });
+  );
 
   const expressCheckoutOptions: StripeExpressCheckoutElementOptions = {
-    buttonHeight: 55,
+    buttonHeight: PAYMENT_BUTTON_HEIGHT_PX,
     buttonType: {
       googlePay: "buy" as GooglePayButtonType,
       applePay: "plain" as ApplePayButtonType,

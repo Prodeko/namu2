@@ -117,7 +117,7 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
 
       {/* Stripe payment not available on guild room tablet */}
       {deviceType && deviceType !== DeviceType.GUILDROOM_TABLET && (
-        <div className="flex flex-col items-center gap-0">
+        <div className="flex w-full flex-col items-center gap-0 px-3">
           <StripeExpressPayment creditEuros={amount} onPaid={commitStripe} />
           <p className="text-md text-center md:text-xl">
             <b>0,25€</b> fee for card payments <b>under 30€</b>
