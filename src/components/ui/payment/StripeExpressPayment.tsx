@@ -32,10 +32,18 @@ interface Props {
   onPaid?: (paymentIntentId: string) => void;
 }
 
+// Charged while the credit amount is invalid (e.g. mid-typing). The button is
+// mounted ahead of time but unreachable until the amount validates.
+const PLACEHOLDER_CHARGE_CENTS = 100;
+
 export const StripeExpressPayment = ({ creditEuros, onPaid }: Props) => {
+  const chargeCents = cardChargeCents(eurosToCents(creditEuros));
   const stripeOptions = {
     mode: "payment",
-    amount: cardChargeCents(eurosToCents(creditEuros)),
+    amount:
+      Number.isInteger(chargeCents) && chargeCents > 0
+        ? chargeCents
+        : PLACEHOLDER_CHARGE_CENTS,
     currency: "eur",
     paymentMethodTypes: ["card"],
     appearance: {
