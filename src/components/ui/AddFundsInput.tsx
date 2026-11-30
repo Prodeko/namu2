@@ -42,9 +42,11 @@ export const AddFundsInput = ({
         // Numeric keypad with the locale's decimal separator on phones.
         inputMode="decimal"
         autoComplete="off"
-        // Zero intrinsic width, stretched to the cell the copy sizes.
+        // Zero intrinsic width, stretched to the cell the copy sizes. Height
+        // is one line (line-height is 1em): browsers otherwise make text
+        // inputs ~1.2em tall and centre the text, lowering it below the €.
         size={1}
-        className="col-start-1 row-start-1 w-0 min-w-full border-none bg-transparent p-0 text-center placeholder:text-neutral-300 focus:outline-none"
+        className="col-start-1 row-start-1 h-[1em] w-0 min-w-full border-none bg-transparent p-0 text-center placeholder:text-neutral-300 focus:outline-none"
       />
     </span>
     €
