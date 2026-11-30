@@ -139,6 +139,55 @@ const ChooseAmount = ({ amount, setAmount }: AmountProps) => {
   );
 };
 
+/**
+ * MobilePay app link. Once the user has left for MobilePay and come back,
+ * it greys out and reminds them to press Proceed. It stays tappable for a
+ * retry, and resets if the amount changes.
+ */
+const MobilePayDeepLink = ({
+  amount,
+  href,
+}: {
+  amount: number;
+  href: string;
+}) => {
+  // The amount the user returned from paying, if any.
+  const [returnedForAmount, setReturnedForAmount] = useState<number>();
+  const pendingTrip = useRef<{ amount: number; left: boolean } | undefined>(
+    undefined,
+  );
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      const trip = pendingTrip.current;
+      if (!trip) return;
+      if (document.visibilityState === "hidden") {
+        trip.left = true;
+      } else if (trip.left) {
+        pendingTrip.current = undefined;
+        setReturnedForAmount(trip.amount);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
+
+  const returned = returnedForAmount === amount;
+  return (
+    <MobilePayButton
+      href={href}
+      text={returned ? "Tap proceed after payment" : "MobilePay"}
+      muted={returned}
+      onClick={() => {
+        // Only a real switch to the MobilePay app counts; if the link
+        // fails, the page never hides and the button stays as it is.
+        pendingTrip.current = { amount, left: false };
+      }}
+    />
+  );
+};
+
 const MobilePayInstructions = ({ amount }: { amount: number }) => (
   <p className="text-md text-center md:text-xl">
     Pay {amount}€ to <b>43477</b> and click <b>proceed</b>
@@ -188,7 +237,7 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
       {/*  MobilePay deeplink only available on personal mobile devices */}
       {deviceType === DeviceType.MOBILE && (
         <div className="flex w-full flex-col items-center gap-2 px-3">
-          <MobilePayButton text="MobilePay" href={getMobilePayDeepLink} />
+          <MobilePayDeepLink amount={amount} href={getMobilePayDeepLink} />
           <MobilePayInstructions amount={amount} />
         </div>
       )}
