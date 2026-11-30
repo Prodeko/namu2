@@ -1,14 +1,7 @@
 "use client";
 
 import { useQRCode } from "next-qrcode";
-import {
-  Dispatch,
-  SetStateAction,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Dispatch, SetStateAction, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 import { NonEmptyArray } from "@/common/types";
@@ -17,7 +10,8 @@ import { AddFundsInput } from "@/components/ui/AddFundsInput";
 import { MobilePayButton } from "@/components/ui/Buttons/MobilePayButton";
 import { RadioInput, RadioRefActions } from "@/components/ui/RadioInput";
 import { StripeExpressPayment } from "@/components/ui/payment/StripeExpressPayment";
-import { addFundsAction } from "@/server/actions/transaction/addFunds";
+import { addMobilePayFundsAction } from "@/server/actions/transaction/addFunds";
+import { confirmStripeDepositAction } from "@/server/actions/transaction/stripeDeposit";
 
 import { Modal } from "../Modal";
 import { useModalNav } from "../ModalNavContext";
@@ -82,17 +76,12 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
     setDeviceType(getDeviceType());
   }, []);
 
-  const commitStripe = async () => {
-    const result = await addFundsAction(amount, "STRIPE");
-    if (result?.error) {
+  const commitStripe = async (paymentIntentId: string) => {
+    const result = await confirmStripeDepositAction(paymentIntentId);
+    if (result.error) {
       toast.error(result.error);
     } else nav.resolve(true);
   };
-
-  const serviceFee = useMemo(() => {
-    if (amount < 30) return 0.25;
-    return 0;
-  }, [amount]);
 
   return (
     <div className="flex w-full flex-col items-center gap-6 md:gap-12">
@@ -126,10 +115,7 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
       {/* Stripe payment not available on guild room tablet */}
       {deviceType !== "GuildroomTablet" && (
         <div className="flex flex-col items-center gap-0">
-          <StripeExpressPayment
-            amountInCents={(amount + serviceFee) * 100}
-            callback={commitStripe}
-          />
+          <StripeExpressPayment creditEuros={amount} onPaid={commitStripe} />
           <p className="text-md text-center md:text-xl">
             <b>0,25€</b> fee for card payments <b>under 30€</b>
           </p>
@@ -141,7 +127,7 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
         <Modal.ActionButton
           text="Proceed"
           onClick={async (nav) => {
-            const result = await addFundsAction(amount, "MANUAL_MOBILEPAY");
+            const result = await addMobilePayFundsAction(amount);
             if (result?.error) {
               toast.error(result.error);
             } else nav.resolve(true);
