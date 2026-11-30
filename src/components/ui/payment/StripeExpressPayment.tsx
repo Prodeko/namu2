@@ -2,11 +2,13 @@
 
 import { cva } from "class-variance-authority";
 import { useState } from "react";
+import toast from "react-hot-toast";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 
+import { cardChargeCents, eurosToCents } from "@/common/cardPayment";
 import getStripe from "@/common/get-stripejs";
 import { clientEnv } from "@/env/client.mjs";
-import { stripePaymentIntentAction } from "@/server/actions/transaction/stripePaymentIntent";
+import { createStripeDepositAction } from "@/server/actions/transaction/stripeDeposit";
 import {
   Elements,
   ExpressCheckoutElement,
@@ -18,22 +20,22 @@ import {
   ApplePayButtonType,
   GooglePayButtonType,
   StripeElementsOptions,
+  StripeExpressCheckoutElementConfirmEvent,
   StripeExpressCheckoutElementOptions,
   StripeExpressCheckoutElementReadyEvent,
 } from "@stripe/stripe-js";
 
 interface Props {
-  amountInCents: number;
-  callback?: () => void;
+  /** Euros to credit to the user's balance; the card fee is added on top. */
+  creditEuros: number;
+  /** Called with the PaymentIntent id once Stripe reports the payment paid. */
+  onPaid?: (paymentIntentId: string) => void;
 }
 
-// amount = "A positive integer representing how much to charge
-// in the smallest currency unit (e.g., 100 cents to charge $1.00)"
-
-export const StripeExpressPayment = ({ amountInCents, callback }: Props) => {
+export const StripeExpressPayment = ({ creditEuros, onPaid }: Props) => {
   const stripeOptions = {
     mode: "payment",
-    amount: amountInCents,
+    amount: cardChargeCents(eurosToCents(creditEuros)),
     currency: "eur",
     paymentMethodTypes: ["card"],
     appearance: {
@@ -45,12 +47,12 @@ export const StripeExpressPayment = ({ amountInCents, callback }: Props) => {
 
   return (
     <Elements stripe={getStripe()} options={stripeOptions}>
-      <PaymentElement amountInCents={amountInCents} callback={callback} />
+      <PaymentElement creditEuros={creditEuros} onPaid={onPaid} />
     </Elements>
   );
 };
 
-const PaymentElement = ({ amountInCents, callback }: Props) => {
+const PaymentElement = ({ creditEuros, onPaid }: Props) => {
   const [elementReady, setElementReady] = useState(false);
   const [noPaymentMethods, setNoPaymentMethods] = useState(false);
   const stripe = useStripe();
@@ -91,8 +93,7 @@ const PaymentElement = ({ amountInCents, callback }: Props) => {
     }
   };
 
-  const onConfirm = async () => {
-    console.log("Pament accepted by user, creating int");
+  const onConfirm = async (event: StripeExpressCheckoutElementConfirmEvent) => {
     if (!stripe || !elements) return;
     const { error: submitError } = await elements.submit();
 
@@ -101,14 +102,18 @@ const PaymentElement = ({ amountInCents, callback }: Props) => {
       return;
     }
 
-    const clientSecret = await stripePaymentIntentAction(amountInCents);
-    console.log("got client_secret", clientSecret);
+    const intent = await createStripeDepositAction(creditEuros);
+    if ("error" in intent) {
+      event.paymentFailed({ reason: "fail" });
+      toast.error(intent.error);
+      return;
+    }
 
-    const { error } = await stripe.confirmPayment({
+    const { error, paymentIntent } = await stripe.confirmPayment({
       // `elements` instance used to create the Express Checkout Element
       elements,
       // `clientSecret` from the created PaymentIntent
-      clientSecret,
+      clientSecret: intent.clientSecret,
       confirmParams: {
         return_url: `${clientEnv.NEXT_PUBLIC_URL}/shop`,
       },
@@ -120,8 +125,7 @@ const PaymentElement = ({ amountInCents, callback }: Props) => {
       // confirming the payment. Show the error to your customer (for example, payment details incomplete)
       console.log("error with payment", error);
     } else {
-      console.log("payment success!");
-      callback?.();
+      onPaid?.(paymentIntent.id);
       // The payment UI automatically closes with a success animation.
       // Your customer is redirected to your `return_url`.
     }

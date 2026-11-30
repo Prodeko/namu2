@@ -12,12 +12,14 @@ export const newDeposit = async (
   userId: number,
   amount: number,
   depositMethod: DepositMethod,
+  options: { stripePaymentIntentId?: string } = {},
 ) => {
   await tx.deposit.create({
     data: {
       userId,
       amount,
       depositMethod,
+      stripePaymentIntentId: options.stripePaymentIntentId,
     },
   });
   await Balance.credit(tx, userId, amount);

@@ -9,12 +9,13 @@ import { newDeposit } from "@/server/db/queries/deposit";
 import { InvalidSessionError, ValueError } from "@/server/exceptions/exception";
 import { DepositMethod } from "@prisma/client";
 
-export const addFundsAction = async (
-  amount: number,
-  depositMethod: DepositMethod,
-) => {
+/**
+ * Record a MobilePay top-up the user reports having paid. Card payments go
+ * through `confirmStripeDepositAction`, which verifies them with Stripe.
+ */
+export const addMobilePayFundsAction = async (amount: number) => {
   try {
-    if (amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0) {
       throw new ValueError({
         message: "Amount must be greater than 0",
         cause: "invalid_value",
@@ -36,7 +37,7 @@ export const addFundsAction = async (
     const userId = session.user.userId;
 
     await db.$transaction(async (tx) => {
-      await newDeposit(tx, userId, amount, depositMethod);
+      await newDeposit(tx, userId, amount, DepositMethod.MANUAL_MOBILEPAY);
     });
     revalidatePath("/shop");
   } catch (error: any) {
