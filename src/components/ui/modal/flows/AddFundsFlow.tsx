@@ -8,6 +8,7 @@ import { NonEmptyArray } from "@/common/types";
 import { getDeviceType } from "@/common/utils";
 import { AddFundsInput } from "@/components/ui/AddFundsInput";
 import { MobilePayButton } from "@/components/ui/Buttons/MobilePayButton";
+import { InfoTip } from "@/components/ui/InfoTip";
 import { RadioInput, RadioRefActions } from "@/components/ui/RadioInput";
 import { StripeExpressPayment } from "@/components/ui/payment/StripeExpressPayment";
 import { addMobilePayFundsAction } from "@/server/actions/transaction/addFunds";
@@ -67,6 +68,16 @@ const ChooseAmount = ({ amount, setAmount }: AmountProps) => {
   );
 };
 
+const MobilePayInstructions = ({ amount }: { amount: number }) => (
+  <p className="text-md text-center md:text-xl">
+    Pay {amount}€ to <b>43477</b> and click <b>proceed</b>
+    <InfoTip
+      label="About MobilePay payments"
+      text="MobilePay payments require you to manually click Proceed once the payment has gone through."
+    />
+  </p>
+);
+
 const ConfirmPayment = ({ amount }: { amount: number }) => {
   const nav = useModalNav<boolean>();
   const getMobilePayDeepLink = `mobilepayfi://send?phone=43477&amount=${amount}&comment=Namutalletus&lock=1`;
@@ -99,9 +110,7 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
               },
             }}
           />
-          <p className="text-md text-center md:text-xl">
-            Pay {amount}€ to <b>43477</b> and click <b>proceed</b>
-          </p>
+          <MobilePayInstructions amount={amount} />
         </div>
       )}
 
@@ -109,9 +118,7 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
       {deviceType === DeviceType.MOBILE && (
         <div className="flex w-full flex-col items-center gap-2 px-3">
           <MobilePayButton text="MobilePay" href={getMobilePayDeepLink} />
-          <p className="text-md text-center md:text-xl">
-            Pay {amount}€ to <b>43477</b> and click <b>proceed</b>
-          </p>
+          <MobilePayInstructions amount={amount} />
         </div>
       )}
 
