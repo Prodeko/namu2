@@ -2,8 +2,6 @@
 
 import { createContext, useContext } from "react";
 
-export type NavDirection = "forward" | "backward";
-
 /**
  * Navigation surface shared by action buttons and page content.
  * Obtained via {@link useModalNav}.

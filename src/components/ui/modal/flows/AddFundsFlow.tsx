@@ -162,7 +162,13 @@ const AddFundsFlowContent = () => {
         </Modal.Actions>
       </Modal.Page>
 
-      <Modal.Page id="pay" title="Add Funds" subtitle="Confirm payment">
+      {/* Mounted from the start so the wallet button is ready on arrival. */}
+      <Modal.Page
+        id="pay"
+        title="Add Funds"
+        subtitle="Confirm payment"
+        keepMounted
+      >
         <ConfirmPayment amount={amount} />
       </Modal.Page>
     </Modal>
