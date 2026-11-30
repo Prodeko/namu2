@@ -12,6 +12,7 @@ import { RadioInput, RadioRefActions } from "@/components/ui/RadioInput";
 import { StripeExpressPayment } from "@/components/ui/payment/StripeExpressPayment";
 import { addMobilePayFundsAction } from "@/server/actions/transaction/addFunds";
 import { confirmStripeDepositAction } from "@/server/actions/transaction/stripeDeposit";
+import { DeviceType } from "@prisma/client";
 
 import { Modal } from "../Modal";
 import { useModalNav } from "../ModalNavContext";
@@ -71,7 +72,9 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
   const getMobilePayDeepLink = `mobilepayfi://send?phone=43477&amount=${amount}&comment=Namutalletus&lock=1`;
   const getMobilePayLink = `https://mobilepay.fi/Yrityksille/Maksulinkki/maksulinkki-vastaus?phone=43477&amount=${amount}&comment=Namutalletus&lock=1`;
   const { Canvas } = useQRCode();
-  const [deviceType, setDeviceType] = useState<string>("");
+  // Unknown until mounted: device detection reads navigator, so render no
+  // device-specific payment options during SSR or the first client render.
+  const [deviceType, setDeviceType] = useState<DeviceType>();
   useEffect(() => {
     setDeviceType(getDeviceType());
   }, []);
@@ -85,7 +88,7 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
 
   return (
     <div className="flex w-full flex-col items-center gap-6 md:gap-12">
-      {deviceType !== "Mobile" && (
+      {deviceType && deviceType !== DeviceType.MOBILE && (
         <div className="flex flex-col items-center gap-2">
           <Canvas
             text={getMobilePayLink}
@@ -103,7 +106,7 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
       )}
 
       {/*  MobilePay deeplink only available on personal mobile devices */}
-      {deviceType === "Mobile" && (
+      {deviceType === DeviceType.MOBILE && (
         <div className="flex w-full flex-col items-center gap-2 px-3">
           <MobilePayButton text="MobilePay" href={getMobilePayDeepLink} />
           <p className="text-md text-center md:text-xl">
@@ -113,7 +116,7 @@ const ConfirmPayment = ({ amount }: { amount: number }) => {
       )}
 
       {/* Stripe payment not available on guild room tablet */}
-      {deviceType !== "GuildroomTablet" && (
+      {deviceType && deviceType !== DeviceType.GUILDROOM_TABLET && (
         <div className="flex flex-col items-center gap-0">
           <StripeExpressPayment creditEuros={amount} onPaid={commitStripe} />
           <p className="text-md text-center md:text-xl">

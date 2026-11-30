@@ -119,7 +119,7 @@ export const parseISOString = (s: string) => {
  * - MobilePay links should only be shown to users on their personal mobile devices.
  * - Stripe payment should not be available on the guild room tablet.
  * - MobilePay QR & manual payment instructions should be shown on desktop and on the guild room tablet
- * @returns "Mobile" | "Desktop" | "GuildroomTablet"
+ * @returns DeviceType.MOBILE, DESKTOP or GUILDROOM_TABLET (UNKNOWN during SSR)
  */
 function readGuildroomCookie(): boolean {
   if (typeof document === "undefined") return false;
