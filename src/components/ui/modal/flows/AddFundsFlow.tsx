@@ -24,46 +24,117 @@ interface AmountProps {
   setAmount: Dispatch<SetStateAction<number>>;
 }
 
+/** Digits with at most one "." or "," and two decimals, e.g. "0," or "7.50". */
+const AMOUNT_INPUT_PATTERN = /^\d*([.,]\d{0,2})?$/;
+
+const parseAmount = (text: string) => Number.parseFloat(text.replace(",", "."));
+
+const formatAmount = (amount: number) =>
+  Number.isFinite(amount) ? String(amount) : "";
+
+/** Shows why `amount` cannot be paid and returns false, or returns true. */
+const validateAmount = (amount: number) => {
+  if (Number.isNaN(amount) || amount < 0.01) {
+    toast.error("Amount must be greater than 0.01");
+    return false;
+  }
+  return true;
+};
+
 const ChooseAmount = ({ amount, setAmount }: AmountProps) => {
+  const nav = useModalNav();
   const inputRef = useRef<HTMLInputElement>(null);
-  const handleValueChange = (value: string) => {
-    const newValue = Math.round(parseFloat(value) * 100) / 100;
-    setAmount(newValue);
-    if (inputRef.current) {
-      const newWidth = value === "Custom" ? 1 : newValue.toString().length;
-      inputRef.current.style.width = `calc(${newWidth}ch)`;
-      if (value === "Custom") {
-        inputRef.current.focus();
-      }
-    }
+  const radioRef = useRef<RadioRefActions<string>>(null);
+  // The typed text, kept separately so partial input like "0," survives.
+  const [text, setText] = useState(() => formatAmount(amount));
+
+  const changeText = (next: string) => {
+    setText(next);
+    setAmount(parseAmount(next));
   };
+
   const presetOptions: NonEmptyArray<string> = ["5€", "10€", "15€", "Custom"];
   const getDefaultValue = () => {
     const i = presetOptions.indexOf(`${amount}€`);
     return i > -1 ? presetOptions[i] : "Custom";
   };
 
-  const radioRef = useRef<RadioRefActions<string>>(null);
+  const handlePresetChange = (option: string) => {
+    if (option === "Custom") {
+      changeText("");
+      inputRef.current?.focus();
+    } else {
+      changeText(option.replace("€", ""));
+    }
+  };
+
+  const proceed = () => {
+    if (validateAmount(amount)) nav.next();
+  };
+
+  // iOS's decimal keypad has no return key; its "Done" button only blurs the
+  // input. On touch devices, treat a blur as Done unless a tap, Tab/Escape or
+  // the app losing focus caused it.
+  const lastInteraction = useRef(0);
+  useEffect(() => {
+    const mark = () => {
+      lastInteraction.current = performance.now();
+    };
+    document.addEventListener("pointerdown", mark, true);
+    return () => document.removeEventListener("pointerdown", mark, true);
+  }, []);
+  const handleBlur = () => {
+    const input = inputRef.current;
+    const causedByInteraction =
+      performance.now() - lastInteraction.current < 500;
+    if (
+      !input ||
+      input.closest("[inert]") || // page already left, e.g. after Enter
+      causedByInteraction ||
+      !document.hasFocus() ||
+      !window.matchMedia("(pointer: coarse)").matches
+    ) {
+      return;
+    }
+    proceed();
+  };
+
   return (
     <div className="flex w-full flex-col items-center gap-6 md:gap-12">
       <RadioInput
         options={presetOptions}
         style="rounded"
-        onChange={handleValueChange}
+        onChange={handlePresetChange}
         defaultValue={getDefaultValue()}
         ref={radioRef}
       />
-      <AddFundsInput
-        className="w-20"
-        value={amount}
-        ref={inputRef}
-        onChange={(e) => {
-          handleValueChange(e.target.value);
+      <form
+        className="w-full"
+        onSubmit={(event) => {
+          event.preventDefault();
+          proceed();
         }}
-        onClick={() => {
-          radioRef?.current?.setValueFromRef("Custom");
-        }}
-      />
+      >
+        <AddFundsInput
+          ref={inputRef}
+          value={text}
+          aria-label="Amount in euros"
+          enterKeyHint="done"
+          tabIndex={-1}
+          onChange={(event) => {
+            if (AMOUNT_INPUT_PATTERN.test(event.target.value)) {
+              changeText(event.target.value);
+            }
+          }}
+          onClick={() => radioRef.current?.setValueFromRef("Custom")}
+          onKeyDown={(event) => {
+            if (event.key === "Tab" || event.key === "Escape") {
+              lastInteraction.current = performance.now();
+            }
+          }}
+          onBlur={handleBlur}
+        />
+      </form>
     </div>
   );
 };
@@ -158,13 +229,7 @@ const AddFundsFlowContent = () => {
         <Modal.Actions>
           <Modal.NextButton
             text="Proceed"
-            onBeforeNext={() => {
-              if (amount < 0.01 || Number.isNaN(amount)) {
-                toast.error("Amount must be greater than 0.01");
-                return false;
-              }
-              return true;
-            }}
+            onBeforeNext={() => validateAmount(amount)}
           />
         </Modal.Actions>
       </Modal.Page>
