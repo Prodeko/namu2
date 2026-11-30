@@ -6,6 +6,7 @@ import {
   type ReactNode,
   isValidElement,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,14 +15,9 @@ import {
 
 import { FatButton } from "@/components/ui/Buttons/FatButton";
 import { useModal } from "@ebay/nice-modal-react";
-import { animated, useSpring, useTransition } from "@react-spring/web";
+import { animated, useSpring, useSprings } from "@react-spring/web";
 
-import {
-  type ModalNav,
-  ModalNavContext,
-  type NavDirection,
-  useModalNav,
-} from "./ModalNavContext";
+import { type ModalNav, ModalNavContext, useModalNav } from "./ModalNavContext";
 import { ModalShell } from "./ModalShell";
 
 type ButtonIntent = "primary" | "secondary" | "tertiary" | "header";
@@ -40,6 +36,12 @@ export interface ModalPageProps {
   id?: string;
   /** Defaults to `true`. When `false`, the X button, outside-click and ESC are disabled. */
   dismissible?: boolean;
+  /**
+   * Mount this page when the modal opens and keep it mounted, parked offscreen
+   * and inert while inactive. Use it for content that is slow to initialise,
+   * such as third-party iframes, so it is ready when the user reaches the page.
+   */
+  keepMounted?: boolean;
 }
 
 /** Marker component — `Modal` reads its props; it never renders itself. */
@@ -73,20 +75,45 @@ const MeasuredPage = ({ active, onHeight, children }: MeasuredPageProps) => {
 
 interface PagedContentProps {
   index: number;
-  direction: NavDirection;
   pages: ReactElement<ModalPageProps>[];
 }
 
-const PagedContent = ({ index, direction, pages }: PagedContentProps) => {
+const pageSpringConfig = { tension: 320, friction: 32 };
+
+/** Active page sits in view; earlier pages park left, later pages right. */
+const pagePosition = (page: number, active: number) => ({
+  opacity: page === active ? 1 : 0,
+  x: page === active ? 0 : page < active ? -100 : 100,
+});
+
+const PagedContent = ({ index, pages }: PagedContentProps) => {
   const [height, setHeight] = useState<number>();
 
-  const transitions = useTransition(index, {
-    key: index,
-    from: { opacity: 0, x: direction === "forward" ? 100 : -100 },
-    enter: { opacity: 1, x: 0 },
-    leave: { opacity: 0, x: direction === "forward" ? -100 : 100 },
-    config: { tension: 320, friction: 32 },
-  });
+  // The page sliding out stays mounted until its animation settles.
+  const [shownIndex, setShownIndex] = useState(index);
+  const [leavingIndex, setLeavingIndex] = useState<number>();
+  if (shownIndex !== index) {
+    setShownIndex(index);
+    setLeavingIndex(shownIndex);
+  }
+
+  const [pageSprings, pageApi] = useSprings(pages.length, (i) => ({
+    // The first page slides in from the right when the modal opens.
+    from: { opacity: 0, x: i < index ? -100 : 100 },
+    to: pagePosition(i, index),
+    config: pageSpringConfig,
+  }));
+
+  useEffect(() => {
+    pageApi.start((i) => ({
+      to: pagePosition(i, index),
+      onRest: (result) => {
+        if (result.finished && i !== index) {
+          setLeavingIndex((leaving) => (leaving === i ? undefined : leaving));
+        }
+      },
+    }));
+  }, [pageApi, index]);
 
   const heightSpring = useSpring({
     height,
@@ -98,19 +125,32 @@ const PagedContent = ({ index, direction, pages }: PagedContentProps) => {
       style={height === undefined ? undefined : heightSpring}
       className="relative w-full shrink-0 overflow-hidden"
     >
-      {transitions((style, i) => (
-        <AnimatedDiv
-          style={{
-            opacity: style.opacity,
-            transform: style.x.to((x) => `translateX(${x}%)`),
-          }}
-          className="absolute inset-x-0 top-0 w-full"
-        >
-          <MeasuredPage active={i === index} onHeight={setHeight}>
-            {pages[i]?.props.children}
-          </MeasuredPage>
-        </AnimatedDiv>
-      ))}
+      {pageSprings.map((style, i) => {
+        const page = pages[i];
+        const active = i === index;
+        if (
+          !page ||
+          !(active || i === leavingIndex || page.props.keepMounted)
+        ) {
+          return null;
+        }
+        return (
+          <AnimatedDiv
+            // biome-ignore lint/suspicious/noArrayIndexKey: pages are a fixed positional sequence
+            key={i}
+            style={{
+              opacity: style.opacity,
+              transform: style.x.to((x) => `translateX(${x}%)`),
+            }}
+            className="absolute inset-x-0 top-0 w-full"
+            inert={!active}
+          >
+            <MeasuredPage active={active} onHeight={setHeight}>
+              {page.props.children}
+            </MeasuredPage>
+          </AnimatedDiv>
+        );
+      })}
     </AnimatedDiv>
   );
 };
@@ -131,10 +171,13 @@ interface ModalProps {
   forceBottomSheet?: boolean;
 }
 
-const ModalRoot = ({ children, showProgress, forceBottomSheet }: ModalProps) => {
+const ModalRoot = ({
+  children,
+  showProgress,
+  forceBottomSheet,
+}: ModalProps) => {
   const modal = useModal();
   const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState<NavDirection>("forward");
 
   const pages = useMemo(
     () =>
@@ -151,9 +194,8 @@ const ModalRoot = ({ children, showProgress, forceBottomSheet }: ModalProps) => 
   const dismissible = activePage?.props.dismissible ?? true;
 
   const goToIndex = useCallback(
-    (target: number, dir: NavDirection) => {
+    (target: number) => {
       if (target < 0 || target >= pageCount || target === safeIndex) return;
-      setDirection(dir);
       setIndex(target);
     },
     [pageCount, safeIndex],
@@ -169,12 +211,12 @@ const ModalRoot = ({ children, showProgress, forceBottomSheet }: ModalProps) => 
 
   const nav = useMemo<ModalNav>(
     () => ({
-      next: () => goToIndex(safeIndex + 1, "forward"),
-      back: () => goToIndex(safeIndex - 1, "backward"),
+      next: () => goToIndex(safeIndex + 1),
+      back: () => goToIndex(safeIndex - 1),
       goTo: (id: string) => {
         const target = pages.findIndex((page) => page.props.id === id);
         if (target >= 0) {
-          goToIndex(target, target >= safeIndex ? "forward" : "backward");
+          goToIndex(target);
         }
       },
       close: () => resolveAndHide(undefined),
@@ -199,7 +241,7 @@ const ModalRoot = ({ children, showProgress, forceBottomSheet }: ModalProps) => 
         currentIndex={safeIndex}
         pageCount={pageCount}
       >
-        <PagedContent index={safeIndex} direction={direction} pages={pages} />
+        <PagedContent index={safeIndex} pages={pages} />
       </ModalShell>
     </ModalNavContext.Provider>
   );
