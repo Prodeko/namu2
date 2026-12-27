@@ -53,6 +53,18 @@ export const CartProductParser = ClientProductParser.extend({
 
 export type CartProduct = z.infer<typeof CartProductParser>;
 
+/** What a purchase needs from the cart; each product may appear once. */
+export const purchaseItemsParser = z
+  .array(
+    z.object({
+      id: IdParser,
+      price: z.number(),
+      quantity: z.number().int().positive(),
+    }),
+  )
+  .nonempty()
+  .refine((items) => new Set(items.map(({ id }) => id)).size === items.length);
+
 export type ReceiptProduct = {
   name: string;
   quantity: number;

@@ -10,12 +10,18 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { beforeEach, mock, test } from "node:test";
 
+import { Prisma } from "@prisma/client";
+
 type Role = "USER" | "ADMIN" | "SUPERADMIN";
 // biome-ignore lint/suspicious/noExplicitAny: actions have unrelated signatures
 type AnyFn = (...args: any[]) => unknown;
 
 let role: Role | undefined;
 let sideEffects: string[] = [];
+/** Query results that replace the permissive defaults, e.g. "product.findMany". */
+let results: Record<string, unknown> = {};
+/** Arguments of each recorded call, in order. */
+let calls: [string, unknown][] = [];
 
 const session = () => role && { user: { userId: 7, role } };
 
@@ -38,8 +44,11 @@ const createDb = (): unknown =>
         return new Proxy(
           {},
           {
-            get: (_, method) => async () => {
-              sideEffects.push(`${name}.${String(method)}`);
+            get: (_, method) => async (args: unknown) => {
+              const call = `${name}.${String(method)}`;
+              sideEffects.push(call);
+              calls.push([call, args]);
+              if (call in results) return results[call];
               if (/findMany|groupBy/.test(String(method))) return [];
               if (method === "count") return 0;
               if (method === "aggregate")
@@ -149,7 +158,9 @@ const guarded: Record<string, Record<string, [Role, () => unknown[]]>> = {
     addMobilePayFundsAction: ["USER", () => [5]],
     adminAddFundsAction: ["ADMIN", () => [5, 2]],
   },
-  "transaction/purchase.tsx": { purchaseAction: ["USER", () => [[]]] },
+  "transaction/purchase.tsx": {
+    purchaseAction: ["USER", () => [[{ id: 1, price: 2.5, quantity: 1 }]]],
+  },
   "account/migration.ts": {
     migrateAccountAction: ["USER", () => [{}, form({ legacyAccountId: "1" })]],
   },
@@ -198,6 +209,8 @@ const load = async (file: string, name: string) =>
 beforeEach(() => {
   role = undefined;
   sideEffects = [];
+  results = {};
+  calls = [];
   uploads.length = 0;
 });
 
@@ -232,6 +245,78 @@ test("card top-up actions reject signed-out callers", async () => {
   const confirm = await load(file, "confirmStripeDepositAction");
   assert.deepEqual(await create(5), { error: "Session is invalid" });
   assert.deepEqual(await confirm("pi_1"), { error: "Session is invalid" });
+});
+
+test("purchases use the stored price and valid quantities", async () => {
+  const purchase = await load("transaction/purchase.tsx", "purchaseAction");
+  role = "USER";
+  const stored = () => ({
+    "product.findMany": [
+      { id: 1, name: "Tea", Prices: [{ price: new Prisma.Decimal("1.1") }] },
+      { id: 2, name: "Bun", Prices: [{ price: new Prisma.Decimal("2.2") }] },
+    ],
+    "userBalance.findFirst": {
+      balance: new Prisma.Decimal(10),
+      validStart: new Date(0),
+    },
+    "productInventory.findFirst": {
+      productId: 1,
+      quantity: 5,
+      validStart: new Date(0),
+    },
+  });
+  const tea = { id: 1, price: 1.1, quantity: 3 };
+
+  const malformed = [
+    undefined,
+    [],
+    [{ ...tea, quantity: -5 }],
+    [{ ...tea, quantity: 0 }],
+    [{ ...tea, quantity: 0.5 }],
+    [{ ...tea, quantity: "1" }],
+    [tea, tea],
+  ];
+  for (const cart of malformed) {
+    results = stored();
+    const result = (await purchase(cart)) as { error?: string };
+    assert.equal(result.error, "Invalid shopping cart");
+  }
+  assert.deepEqual(sideEffects, []);
+
+  const refused = [
+    [{ ...tea, price: 0.01 }],
+    [{ ...tea, price: -1 }],
+    [{ id: 3, price: 1, quantity: 1 }], // deleted, hidden or unknown
+    [tea, { id: 2, price: 2.2, quantity: 4 }], // costs more than the balance
+  ];
+  for (const cart of refused) {
+    results = stored();
+    assert.ok(((await purchase(cart)) as { error?: string }).error);
+  }
+  assert.ok(sideEffects.every((call) => /\.find(Many|First)$/.test(call)));
+
+  calls = [];
+  results = stored();
+  const cart = [tea, { id: 2, price: 2.2, quantity: 1 }];
+  assert.deepEqual(await purchase(cart), { transactionId: "1" });
+  const args = (name: string) =>
+    JSON.parse(JSON.stringify(calls.find(([call]) => call === name)?.[1]));
+  const { where } = args("product.findMany");
+  assert.deepEqual([where.isActive, where.isDisabled], [true, false]);
+  assert.equal(args("userBalance.create").data.balance, "4.5");
+  assert.equal(args("transaction.create").data.totalPrice, "5.5");
+  assert.deepEqual(
+    args("transactionItem.createMany").data.map(
+      (item: Record<string, unknown>) => [
+        item.singleItemPrice,
+        item.totalPrice,
+      ],
+    ),
+    [
+      ["1.1", "3.3"],
+      ["2.2", "2.2"],
+    ],
+  );
 });
 
 test("wish decision route is admin only", async () => {
