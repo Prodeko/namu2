@@ -185,5 +185,4 @@ export interface FavouriteProduct {
 export type ClientLegacyUser = {
   id: number;
   name: string;
-  balance: number;
 };

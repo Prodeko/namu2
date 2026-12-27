@@ -4,10 +4,14 @@ import { v4 as uuidv4 } from "uuid";
 
 import AzureBlobService from "@/common/azureBlobService";
 import { serverEnv } from "@/env/server.mjs";
+import { requireAdminSession } from "@/server/auth/requireAdmin";
+import { validateImageUpload } from "@/server/utils/imageUpload";
 
+/** Store a product image in blob storage. Admin only. */
 export const uploadProductImageAction = async (formData: FormData) => {
   try {
-    const file = formData.get("file") as File;
+    await requireAdminSession();
+    const { file, extension } = await validateImageUpload(formData.get("file"));
     const connectionString = serverEnv.SERVER_AZURE_BLOB_CONNECTION_STRING;
     const containerName = serverEnv.AZURE_BLOB_CONTAINER_NAME;
 
@@ -15,7 +19,7 @@ export const uploadProductImageAction = async (formData: FormData) => {
     if (!containerName) throw new Error("Missing azure blob container name");
 
     const blobService = new AzureBlobService(connectionString, containerName);
-    const blobName = generateFileName(file);
+    const blobName = generateFileName(extension);
     await blobService.uploadFileToBlob(file, blobName);
     return { blobName };
   } catch (error: any) {
@@ -23,7 +27,5 @@ export const uploadProductImageAction = async (formData: FormData) => {
   }
 };
 
-const generateFileName = (file: File) => {
-  const fileType = file.type.split("/")[1];
-  return `product-${uuidv4()}.${fileType}`;
-};
+const generateFileName = (extension: string) =>
+  `product-${uuidv4()}.${extension}`;

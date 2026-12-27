@@ -9,7 +9,7 @@ import { SectionTitle } from "@/components/ui/SectionTitle";
 import { showModal } from "@/components/ui/modal";
 import { AddFundsFlow } from "@/components/ui/modal/flows/AddFundsFlow";
 import { getCurrentUserBalance } from "@/server/actions/account/getBalance";
-import { getCurrentUser } from "@/server/db/queries/account";
+import { getOwnProfile } from "@/server/actions/account/getProfile";
 import { searchOpen } from "@/state/shopSearch";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { useSignals } from "@preact/signals-react/runtime";
@@ -41,8 +41,8 @@ export const FeaturedSection = ({ ...props }: ComponentProps<"section">) => {
     getCurrentUserBalance().then((balance) => {
       setUserBalance(formatCurrency(balance));
     });
-    getCurrentUser().then((user) => {
-      if (user.ok) setUserFirstName(user.user.firstName);
+    getOwnProfile().then((user) => {
+      if (user.ok) setUserFirstName(user.firstName);
     });
   }, []);
   return (

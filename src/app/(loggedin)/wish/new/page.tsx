@@ -6,7 +6,7 @@ import { HiSparkles } from "react-icons/hi2";
 import { FatButton } from "@/components/ui/Buttons/FatButton";
 import { InputWithLabel } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
-import { createWish } from "@/server/db/queries/wish";
+import { createWishAction } from "@/server/actions/wish/createWish";
 
 const NewWish = () => {
   const [title, setTitle] = useState("");
@@ -16,7 +16,7 @@ const NewWish = () => {
   const handleSubmit = () => {
     let url = webUrl === "" ? undefined : webUrl;
     if (url) url = formatUrl(url);
-    createWish(title, description, url);
+    createWishAction(title, description, url);
   };
 
   const formatUrl = (url: string) => {

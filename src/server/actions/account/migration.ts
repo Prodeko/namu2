@@ -18,7 +18,6 @@ export const getUnmigratedAccounts = async (): Promise<ClientLegacyUser[]> => {
   return users.map((user) => ({
     id: user.id,
     name: user.name,
-    balance: user.balance.toNumber(),
   }));
 };
 
@@ -45,6 +44,8 @@ export const migrateAccountAction = async (
       const legacyUser = await tx.legacyUser.update({
         where: {
           id: legacyId,
+          // An account that has been migrated once cannot be claimed again.
+          AND: { newAccountId: null },
         },
         data: {
           newAccountId: currentUserId,
@@ -72,6 +73,9 @@ export const migrateAccountAction = async (
         return {
           error: "You've already migrated a legacy account!",
         };
+      }
+      if (error.code === "P2025") {
+        return { error: "Couldn't find legacy user to migrate" };
       }
     }
     return { error: error?.message || "Unknown error occurred" };

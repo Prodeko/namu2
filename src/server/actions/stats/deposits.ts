@@ -2,6 +2,7 @@
 
 import { any } from "zod";
 
+import { requireAdminSession } from "@/server/auth/requireAdmin";
 import { db } from "@/server/db/prisma";
 import { DepositMethod } from "@prisma/client";
 
@@ -23,6 +24,7 @@ export const getDepositData = async (
   startDate: Date,
   endDate: Date,
 ): Promise<DepositStats> => {
+  await requireAdminSession();
   const result = await db.deposit.aggregate({
     _sum: {
       amount: true,
@@ -52,6 +54,7 @@ export const getDepositData = async (
  * Get the count of deposits grouped by deposit method between the given dates
  */
 export const getDepositMethodStats = async (startDate: Date, endDate: Date) => {
+  await requireAdminSession();
   const result = await db.deposit.groupBy({
     by: ["depositMethod"],
     _count: {
@@ -82,6 +85,7 @@ export const getDepositStatsByMonth = async (
   startDate: Date,
   endDate: Date,
 ): Promise<TimeseriesDatapoint[]> => {
+  await requireAdminSession();
   const result = await db.$queryRaw<TimeseriesDatapointRaw[]>`
   SELECT
     date_series.month AS date,
@@ -115,6 +119,7 @@ export const getDepositStatsByDay = async (
   startDate: Date,
   endDate: Date,
 ): Promise<TimeseriesDatapoint[]> => {
+  await requireAdminSession();
   const result = await db.$queryRaw<TimeseriesDatapointRaw[]>`
     SELECT
       date_series.date AS date,
@@ -144,6 +149,7 @@ export const getDepositStatsByWeek = async (
   startDate: Date,
   endDate: Date,
 ): Promise<TimeseriesDatapoint[]> => {
+  await requireAdminSession();
   const result = await db.$queryRaw<TimeseriesDatapointRaw[]>`
     SELECT
       week_series.week_start AS date,
@@ -177,6 +183,7 @@ export const getDepositStatsByHour = async (
   startDate: Date,
   endDate: Date,
 ): Promise<TimeseriesDatapoint[]> => {
+  await requireAdminSession();
   const result = await db.$queryRaw<TimeseriesDatapointRaw[]>`
     SELECT
       hour_series.hour_start AS date,

@@ -23,7 +23,8 @@
     "prettify:fix": "prettier . --write",
     "cleancode:check": "pnpm lint & pnpm prettify",
     "cleancode:fix": "pnpm lint:fix & pnpm prettify:fix",
-    "typecheck": "pnpm exec tsc --noEmit"
+    "typecheck": "pnpm exec tsc --noEmit",
+    "test": "node --experimental-test-module-mocks --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@azure/storage-blob": "^12.26.0",
