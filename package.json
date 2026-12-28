@@ -11,7 +11,7 @@
     "build": "next build",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "db:generate-test-data": "tsx ./src/server/scripts/generateTestData.ts",
+    "db:generate-test-data": "tsx --env-file-if-exists=.env ./src/server/scripts/generateTestData.ts",
     "dev": "next dev --turbo",
     "dev:https": "next dev --experimental-https --turbo",
     "start": "next start",

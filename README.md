@@ -5,28 +5,28 @@
 ### Setup
 Varmista, että seuraavat asiat on tehtynä:
 - SSH-avain on luotu paikallisesti ja linkattu Githubiin (Tai HTTPS-autentikaatio kunnossa)
-- Asenna Docker Desktop (Mac, Windows) ja docker-compose (https://www.docker.com/products/docker-desktop/)
-- Asenna VSCodessa seuraavat extensionit
-  - [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)
+- Asenna Docker Desktop (Mac, Windows) tai Docker Engine ja Compose-plugin (Linux) (https://docs.docker.com/get-started/get-docker/). Dockeria käytetään vain tietokantaan.
+- Asenna Node 24 (versio on määritelty `.nvmrc`-tiedostossa, joten nvm:llä riittää `nvm install`)
 
----
+Nämä vaiheet tehdään vain kerran:
 1. Kloonaa repositorio
   - SSH: `git clone git@github.com:Prodeko/namu2.git`. (SSH-avaimella) tai
   - HTTPS: `git clone https://github.com/Prodeko/namu2.git` (Käyttäen [Personal Access Tokeneita](https://github.com/settings/tokens))
-2. (Käynnistä Docker ja varmista, että docker-compose on myös asennettuna).
-3. Mikäli SSH-avaimesi ei ole tiedostossa `~/.ssh/id_rsa`, luo .devcontainer-kansioon [.env.examplen](.devcontainer/.env.example) rinnalle [.env](.devcontainers/.env)-tiedosto.
-4. Avaa VS Code devcontainer (F1 + `Reopen in container`). Samalla asentuvat paketit.
-5. Aja migraatiot komennolla `pnpx prisma migrate dev`. Tämä luo tietokannan taulut `prisma/migrations`-kansion sisällä olevien migraatiotiedostojen mukaan.
-6. Luo testidata tietokantaan ajamalla `pnpm db:generate-test-data`.
-7. Käynnistä Next komennolla `pnpm dev`.
+2. Ota pnpm käyttöön komennolla `corepack enable`. Oikea versio tulee `package.json`-tiedostosta.
+3. Asenna paketit komennolla `pnpm install`.
+4. Kopioi ympäristömuuttujat komennolla `cp .env.template .env` ja täytä tyhjät arvot. Sovellus ei käynnisty, jos niitä puuttuu (vain `INFOSCREEN_API_KEY` on vapaaehtoinen). `NEXTAUTH_URL` on kehityksessä `http://localhost:3000`.
+5. Käynnistä tietokanta taustalle komennolla `docker compose up -d`.
+6. Aja migraatiot komennolla `pnpm prisma migrate dev`. Tämä luo tietokannan taulut `prisma/migrations`-kansion sisällä olevien migraatiotiedostojen mukaan.
+7. Luo testidata tietokantaan ajamalla `pnpm db:generate-test-data`.
 
-Dev-kontin onnistuu painamalla F1 ja valitsemalla Rebuild container.
+### Päivittäinen kehitys
+1. Käynnistä tietokanta komennolla `docker compose up`. Komento varaa terminaalin, `-d` ajaa sen taustalla.
+2. Käynnistä Next toisessa terminaalissa komennolla `pnpm dev`.
 
 Sovellus käynnistyy porttiin 3000. Siirry siis selaimella [http://localhost:3000](http://localhost:3000).
 
-### Git devikontissa
-Jos git valittaa puuttuvasta avaimesta, laita .env tiedostoon SSH_KEY_PATH, jossa määrittelet polun hostikoneella sijaitsevan ssh avaimeen.
-
+### Siirtyminen devcontainerista
+Vaihda `.env`-tiedoston `DATABASE_URL`:n hostiksi `localhost` (ennen `db`) ja `NEXT_PUBLIC_URL_DEV`:n sekä `NEXTAUTH_URL`:n arvoksi `http://localhost:3000`. Poista vanha `node_modules` ja aja `pnpm install`, koska kontin paketit on asennettu Linuxille. Vanhan devcontainerin tietokanta ei siirry mukana, joten aja migraatiot ja luo testidata uudelleen (yllä kohdat 5-7).
 
 ## Autentikaatio
 

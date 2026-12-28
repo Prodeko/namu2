@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:14
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=dev-user
+      - POSTGRES_DB=dev-namu
+      - POSTGRES_PASSWORD=dev-password
+
+volumes:
+  db-data:
