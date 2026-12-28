@@ -31,7 +31,7 @@ const resolveRole = async (req: NextRequest): Promise<AppRole | undefined> => {
   return resolveEffectiveRole(dbRole, keycloakRole);
 };
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const pathName = req.nextUrl.pathname;
   const queryParams = req.nextUrl.searchParams;
 

@@ -51,7 +51,7 @@ export const CreateAccountForm = ({ kcData }: { kcData?: KcData }) => {
       // cookie. Don't start a credentials session — that would discard the
       // Keycloak role. Instead hit /api/auth/session to re-run the jwt callback,
       // which resolves the new userId via the relink branch and re-encodes the
-      // cookie (keeping keycloakRole). Without this, middleware's getToken reads
+      // cookie (keeping keycloakRole). Without this, the proxy's getToken reads
       // a cookie that still lacks userId and bounces the user to /login. Mirrors
       // the link flow in src/app/auth/callback/page.tsx.
       if (kcData?.hasKeycloakSession) {

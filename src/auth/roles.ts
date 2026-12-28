@@ -1,9 +1,9 @@
 /**
- * Edge-safe role utilities shared by middleware, the NextAuth callbacks and the
+ * Role utilities shared by src/proxy.ts, the NextAuth callbacks and the
  * session helper.
  *
  * This module must stay free of `@prisma/client` (and any other Node-only
- * import) because it runs inside the Next.js edge middleware. Roles are plain
+ * import) because it is bundled into the Next.js proxy. Roles are plain
  * string literals here; they are structurally identical to the Prisma `Role`
  * enum, so values flow between the two without conversion.
  */

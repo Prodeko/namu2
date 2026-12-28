@@ -40,7 +40,7 @@ function KeycloakCallbackContent() {
           // userId (the link didn't exist when signIn ran). Hitting
           // /api/auth/session forces NextAuth to re-run the jwt callback —
           // which now re-resolves userId from keycloakSub — and rewrite the
-          // cookie so middleware sees it on the next navigation.
+          // cookie so the proxy sees it on the next navigation.
           if (result.kind === "link") {
             await fetch("/api/auth/session", { cache: "no-store" });
           }

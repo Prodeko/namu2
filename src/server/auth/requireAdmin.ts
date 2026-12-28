@@ -5,7 +5,7 @@ import { Role } from "@prisma/client";
 /**
  * Assert that the caller is an admin, and return their session.
  *
- * Middleware only guards page routes, so a server action that acts on an
+ * The proxy only guards page routes, so a server action that acts on an
  * arbitrary `userId` has to check the role itself — otherwise any signed-in
  * user can call it straight from the client bundle.
  */
