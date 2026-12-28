@@ -1,46 +1,52 @@
-FROM node:24-alpine AS build-stage
+FROM node:24-alpine AS base
 WORKDIR /usr/src/app
+# Prisma picks its engine by the installed OpenSSL version
+RUN apk add --no-cache openssl
+ENV NEXT_TELEMETRY_DISABLED=1
 
-# Setup
-RUN apk update && apk add openssh && apk add openssl
+
+FROM base AS build
 RUN npm install -g pnpm@11.6.0
 
-
-# Install node_modules
-COPY package.json .
-COPY pnpm-lock.yaml .
-COPY pnpm-workspace.yaml .
+# Install node_modules. The postinstall script generates the Prisma client.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile
-# Copy source code 
-COPY . .
 
-# The DATABASE_URL is needed in the build step to run
-# prisma migrations. The CI pipeline has a temporary
-# postgres service for this purpose.
-ARG DATABASE_URL
+# startup.sh runs migrations, but the standalone build doesn't include the
+# Prisma CLI. Collect it and its dependencies at the versions in the lockfile.
+RUN mkdir -p /prisma-cli/node_modules/.pnpm \
+  && cd node_modules/.pnpm \
+  && cp -a prisma@* @prisma+config@* @prisma+debug@* @prisma+engines* \
+    @prisma+fetch-engine@* @prisma+get-platform@* esbuild* @esbuild* \
+    /prisma-cli/node_modules/.pnpm/ \
+  && cd /prisma-cli/node_modules \
+  && ln -s .pnpm/prisma@*/node_modules/prisma prisma
+
+COPY . .
+RUN pnpm test
+
 # NEXT_PUBLIC environment variables cannot be provided
 # at runtime, therefore they are inserted at build time.
 ARG NEXT_PUBLIC_STRIPE_TESTMODE_PUBLISHABLE_KEY
-ARG NEXT_PUBLIC_AZURE_BLOB_STORAGE_URL
-ARG NEXT_PUBLIC_URL_PROD
 ARG NEXT_PUBLIC_AZURE_BLOB_CONTAINER_NAME
+ARG NEXT_PUBLIC_URL_PROD
 
-ARG SKIP_ENV_VALIDATION
+# The server's secrets don't exist at build time. They are validated when the
+# server starts, see src/instrumentation.ts. The build doesn't connect to a
+# database, but the database URL has to be well-formed.
+RUN SKIP_ENV_VALIDATION=true \
+  DATABASE_URL=postgres://unused:unused@localhost:5432/unused \
+  pnpm build
 
-# Printing the build args makes debugging configs easier
-RUN echo $DATABASE_URL
-RUN echo $SKIP_ENV_VALIDATION
-RUN echo $NEXT_PUBLIC_STRIPE_TESTMODE_PUBLISHABLE_KEY
-RUN echo $NEXT_PUBLIC_AZURE_BLOB_STORAGE_URL
-RUN echo $NEXT_PUBLIC_AZURE_BLOB_CONTAINER_NAME
-RUN echo $NEXT_PUBLIC_URL_PROD
 
-# Run prisma migrations
-RUN pnpm prisma generate
-RUN pnpm prisma migrate deploy
-
-# Build
-RUN pnpm build
+FROM base
+ENV NODE_ENV=production
+COPY --from=build /prisma-cli ./prisma-cli
+COPY --from=build /usr/src/app/.next/standalone ./
+COPY --from=build /usr/src/app/.next/static ./.next/static
+COPY public ./public
+COPY prisma ./prisma
+COPY startup.sh ./
 
 CMD ["sh", "/usr/src/app/startup.sh"]

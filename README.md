@@ -54,6 +54,11 @@ Projektin väriteema on helposti muokattavissa `tailwind.config.ts`-tiedostosta.
 - Formatointiasetukset on määritelty `prettier.config.mjs`-filussa. 
 - `.vscode/settings.json` on määritelty, että tallentaessa formatointi runataan mutta linttausta ei. Näitä voi säätää muuttamalla asetuksia `source.fixAll.biome` (linttaus) ja `editor.formatOnSave` (formatointi)
 
+### Tarkistukset ja CI
+- `pnpm check` ajaa testit, tyyppitarkistuksen, linttauksen ja formatoinnin tarkistuksen rinnakkain.
+- Pull requestissa ajetaan testit ja tyyppitarkistus sekä buildataan Docker-image, jota ei julkaista (`.github/workflows/pr.yml`).
+- Push `staging`- tai `production`-haaraan buildaa imagen ja deployaa sen (`.github/workflows/deploy.yml`).
+
 ### State
 
 Suurimmaksi osaksi staten hallintaan käytämme Reactin omaa "useState"-hookkia. Joihinkin stateihin, jotka sijaitsevat samaan aikaan useammassa osassa appia, käytämme signaaleita, koska niitä voi päivittää mistä vai ja käyttää missä vain. Tällöin vältämme turhan proppien siirtelyn komponenteista komponentteihin. 

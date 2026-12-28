@@ -19,10 +19,11 @@
     "lint": "biome lint .",
     "lint:fix": "biome lint --apply .",
     "lint:force": "biome lint --apply-unsafe .",
-    "prettify": "prettier . --check",
+    "prettify": "prettier . --check --cache",
     "prettify:fix": "prettier . --write",
     "cleancode:check": "pnpm lint & pnpm prettify",
     "cleancode:fix": "pnpm lint:fix & pnpm prettify:fix",
+    "check": "pnpm run --no-bail \"/^(test|typecheck|lint|prettify)$/\"",
     "typecheck": "pnpm exec tsc --noEmit",
     "test": "node --experimental-test-module-mocks --import tsx --test tests/*.test.ts"
   },
