@@ -1,0 +1,55 @@
+name: PR checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Tests and types
+        run: pnpm run --no-bail "/^(test|typecheck)$/"
+
+  # Catches build and Dockerfile failures before merge. The image is thrown away.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      # A step instead of a paths filter: a workflow that is filtered out leaves
+      # a required check pending forever.
+      - name: Look for changes outside the docs
+        id: changes
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- . ':!docs' ':!*.md'; then
+            echo "Only docs changed, skipping the build"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Docker image
+        if: steps.changes.outputs.build
+        run: |
+          docker build . \
+            --build-arg NEXT_PUBLIC_URL_PROD=https://example.org \
+            --build-arg NEXT_PUBLIC_AZURE_BLOB_CONTAINER_NAME=staging \
+            --build-arg NEXT_PUBLIC_STRIPE_TESTMODE_PUBLISHABLE_KEY=pk_test_placeholder

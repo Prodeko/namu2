@@ -5,103 +5,41 @@ on:
     branches:
       - staging
       - production
+    paths-ignore:
+      - docs/**
+      - "**.md"
 
 permissions:
   id-token: write
   contents: read
 
+# One deploy at a time per environment. A running deploy is never cancelled; of
+# the ones waiting, only the newest runs.
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    environment: |-
-      ${{
-        github.ref_name == 'production' && 'production'
-      || github.ref_name == 'staging'    && 'staging'
-      ||                                'development'
-      }}
-    services:
-      postgres:
-        image: postgres:14
-        env:
-          POSTGRES_PASSWORD: secret
-          POSTGRES_DB: namukilke
-          POSTGRES_USER: namukilke
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 6s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
-    steps:
-      #   Checkout the repository
-      - name: Checkout code
-        uses: actions/checkout@v5
-
-      #   Log in to Azure
-      - name: Azure Login
-        uses: azure/login@v3
-        with:
-          client-id: ${{ secrets.CLIENT_ID }}
-          tenant-id: ${{ secrets.TENANT_ID }}
-          allow-no-subscriptions: true
-
-      #   Login to ACR
-      - name: login to ACR
-        run: az acr login --name ${{ secrets.ACR_REGISTRY_NAME }}
-
-      # Set up Docker
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-        with:
-          buildkitd-flags: --allow-insecure-entitlement security.insecure --allow-insecure-entitlement network.host
-          driver-opts: |
-            network=host
-          cleanup: true
-
-      # Build the docker image
-      - name: Build Docker image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: ${{ secrets.ACR_REGISTRY_NAME }}.azurecr.io/namukilke/namukilke:${{ github.sha }}
-          # There is intentionally no scope on the cache due to github's cache access restrictions.
-          # Both the release and debug file will now be stored in the same location.
-          # cache-from: type=gha
-          # cache-to: type=gha,mode=max
-          build-args: |
-            "DATABASE_URL=postgres://namukilke:secret@localhost:5432/namukilke"
-            "NEXT_PUBLIC_STRIPE_TESTMODE_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_STRIPE_TESTMODE_PUBLISHABLE_KEY }}"
-            "NEXT_PUBLIC_AZURE_BLOB_STORAGE_URL=${{ vars.NEXT_PUBLIC_AZURE_BLOB_STORAGE_URL }}"
-            "NEXT_PUBLIC_AZURE_BLOB_CONTAINER_NAME=${{ vars.NEXT_PUBLIC_AZURE_BLOB_CONTAINER_NAME }}"
-            "NEXT_PUBLIC_URL_PROD=${{ vars.NEXT_PUBLIC_URL_PROD }}"
-            "SKIP_ENV_VALIDATION=true"
-          allow: |
-            network.host
-          network: host
-
-      # Logout
-      - name: Azure logout
-        run: |
-          az logout
-
   deploy:
     runs-on: ubuntu-latest
-    needs: build
-    environment: |-
-      ${{
-        github.ref_name == 'production' && 'production'
-      || github.ref_name == 'staging'    && 'staging'
-      ||                                'development'
-      }}
+    environment: ${{ github.ref_name }}
+    env:
+      REGISTRY: ${{ secrets.ACR_REGISTRY_NAME }}.azurecr.io
+      NEXT_PUBLIC_URL_PROD: ${{ vars.NEXT_PUBLIC_URL_PROD }}
+      NEXT_PUBLIC_AZURE_BLOB_CONTAINER_NAME: ${{ vars.NEXT_PUBLIC_AZURE_BLOB_CONTAINER_NAME }}
+      NEXT_PUBLIC_STRIPE_TESTMODE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_STRIPE_TESTMODE_PUBLISHABLE_KEY }}
     steps:
-      #   Checkout the repository
       - name: Checkout code
         uses: actions/checkout@v5
 
-      #   Log in to Azure
+      # The tag identifies everything that goes into the image: the source tree
+      # and the values inserted at build time.
+      - name: Name the image
+        run: |
+          tree=$(git rev-parse --short=12 'HEAD^{tree}')
+          config=$(env | grep '^NEXT_PUBLIC_' | sort | sha256sum | cut -c1-8)
+          echo "IMAGE=$REGISTRY/namukilke/namukilke:$GITHUB_REF_NAME-$tree-$config" >> "$GITHUB_ENV"
+
       - name: Azure Login
         uses: azure/login@v3
         with:
@@ -109,18 +47,31 @@ jobs:
           tenant-id: ${{ secrets.TENANT_ID }}
           allow-no-subscriptions: true
 
-      - name: Docker login to ACR
+      - name: Login to ACR
         run: az acr login --name ${{ secrets.ACR_REGISTRY_NAME }}
+
+      # Tests and type checks are part of the image build
+      - name: Build and push Docker image
+        run: |
+          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "$IMAGE already exists, skipping the build"
+            exit 0
+          fi
+          docker build . --tag "$IMAGE" \
+            --build-arg NEXT_PUBLIC_URL_PROD \
+            --build-arg NEXT_PUBLIC_AZURE_BLOB_CONTAINER_NAME \
+            --build-arg NEXT_PUBLIC_STRIPE_TESTMODE_PUBLISHABLE_KEY
+          docker push "$IMAGE"
 
       - name: Deploy from ACR
         run: |
           az webapp config container set \
-            --container-image-name ${{ secrets.ACR_REGISTRY_NAME }}.azurecr.io/namukilke/namukilke:${{ github.sha }} \
-            --container-registry-url https://${{ secrets.ACR_REGISTRY_NAME }}.azurecr.io \
+            --container-image-name "$IMAGE" \
+            --container-registry-url "https://$REGISTRY" \
             --subscription ${{ secrets.SUBSCRIPTION }} \
             --resource-group prodeko-rg \
             --name ${{ vars.WEB_APP_NAME }}
 
       - name: Azure logout
-        run: |
-          az logout
+        if: always()
+        run: az logout
