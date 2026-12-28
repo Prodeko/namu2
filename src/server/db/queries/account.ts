@@ -1,5 +1,3 @@
-"use server";
-
 import { getAppSession } from "@/auth/session";
 import type { ClientUser, CreateAccountCredentials } from "@/common/types";
 import { db } from "@/server/db/prisma";
@@ -50,7 +48,7 @@ export const createAccount = async ({
         client as PrismaClient,
         legacyAccountId,
       );
-      if (legacyUser) {
+      if (legacyUser && legacyUser.newAccountId === null) {
         balance = legacyUser.balance.toNumber();
         await migrateLegacyUser(
           client as PrismaClient,
@@ -227,6 +225,8 @@ export const migrateLegacyUser = async (
   await db.legacyUser.update({
     where: {
       id: legacyId,
+      // An account that has been migrated once cannot be claimed again.
+      AND: { newAccountId: null },
     },
     data: {
       newAccountId: newUserId,

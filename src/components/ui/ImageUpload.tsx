@@ -73,7 +73,12 @@ export const ImageUpload = (props: Props) => {
       onChange={handleInputChange}
       className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl bg-white py-10 shadow-sm portrait:w-full landscape:max-w-[20rem] "
     >
-      <input type="file" className="hidden" ref={inputRef} />
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        ref={inputRef}
+      />
       <input type="hidden" value={imageUrl} name={props.name} />
       {!isUploading && !imageUrl && defaultState}
       {isUploading && uploadingState}

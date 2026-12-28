@@ -8,6 +8,7 @@ import {
 import { Suspense } from "react";
 
 import { cn } from "@/lib/utils";
+import { requireAdminPage } from "@/server/auth/requireAdminPage";
 
 import { AdminProductStatistics } from "./AdminProductStatistics";
 import { AdminStatsNavigator } from "./AdminStatsNavigator";
@@ -59,6 +60,7 @@ const Statistics = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) => {
+  await requireAdminPage();
   const activePeriod = ((await searchParams).period || "daily") as StatsPeriod;
   const startingFrom = (await searchParams).startingFrom as string;
   const startDate = startingFrom
