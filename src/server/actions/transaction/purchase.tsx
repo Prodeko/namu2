@@ -3,17 +3,25 @@
 import { revalidatePath } from "next/cache";
 
 import { getAppSession } from "@/auth/session";
-import { CartProduct } from "@/common/types";
+import { type CartProduct, purchaseItemsParser } from "@/common/types";
 import { Balance } from "@/server/db/ledger";
 import { db } from "@/server/db/prisma";
 import type { GenericClient } from "@/server/db/utils/dbTypes";
 import {
   InvalidSessionError,
   InventoryError,
+  ValueError,
 } from "@/server/exceptions/exception";
 import { Prisma, TransactionItem } from "@prisma/client";
 
-export const purchaseAction = async (shoppingCart: CartProduct[]) => {
+type PurchaseItem = Pick<CartProduct, "id" | "price" | "quantity">;
+
+/**
+ * Buy the given items with the caller's own balance. Prices come from the
+ * database; the cart's prices are only compared, so that nobody is charged
+ * something other than what they were shown.
+ */
+export const purchaseAction = async (shoppingCart: PurchaseItem[]) => {
   try {
     const session = await getAppSession();
     if (!session) {
@@ -30,9 +38,17 @@ export const purchaseAction = async (shoppingCart: CartProduct[]) => {
     }
     const userId = session.user.userId;
 
+    const input = purchaseItemsParser.safeParse(shoppingCart);
+    if (!input.success) {
+      throw new ValueError({
+        message: "Invalid shopping cart",
+        cause: "invalid_value",
+      });
+    }
+
     let transactionId = "";
     await db.$transaction(async (tx) => {
-      const newTransaction = await makePurchase(tx, userId, shoppingCart);
+      const newTransaction = await makePurchase(tx, userId, input.data);
       transactionId = String(newTransaction.id);
       revalidatePath("/shop");
     });
@@ -45,9 +61,13 @@ export const purchaseAction = async (shoppingCart: CartProduct[]) => {
 const makePurchase = async (
   tx: GenericClient,
   userId: number,
-  shoppingCart: CartProduct[],
+  items: PurchaseItem[],
 ) => {
-  const orderTotal = getOrderTotal(shoppingCart);
+  const order = await priceOrder(tx, items);
+  const orderTotal = order.reduce(
+    (total, item) => total.plus(item.totalPrice),
+    new Prisma.Decimal(0),
+  );
 
   // Debit the buyer first: this owns the balance lookup and the
   // insufficient-balance rule, and rolls back the whole transaction if it fails.
@@ -63,13 +83,11 @@ const makePurchase = async (
   const transactionItems: TransactionItem[] = [];
 
   // Update product inventory
-  for (const item of shoppingCart) {
+  for (const item of order) {
     const productInventory = await tx.productInventory.findFirst({
       where: {
         productId: item.id,
         isActive: true,
-        // Guards against a stale cart buying a product an admin has hidden.
-        product: { isDisabled: false },
       },
     });
     if (productInventory == null) {
@@ -104,8 +122,8 @@ const makePurchase = async (
       transactionId: newTransaction.id,
       productId: item.id,
       quantity: item.quantity,
-      singleItemPrice: new Prisma.Decimal(item.price),
-      totalPrice: new Prisma.Decimal(item.price * item.quantity),
+      singleItemPrice: item.price,
+      totalPrice: item.totalPrice,
     });
   }
   await tx.transactionItem.createMany({
@@ -115,10 +133,37 @@ const makePurchase = async (
   return newTransaction;
 };
 
-const getOrderTotal = (shoppingCart: CartProduct[]) => {
-  let totalPrice = 0.0;
-  for (const item of shoppingCart) {
-    totalPrice += item.price * item.quantity;
-  }
-  return totalPrice;
+/** Look up the current price of each item that is still for sale. */
+const priceOrder = async (tx: GenericClient, items: PurchaseItem[]) => {
+  const products = await tx.product.findMany({
+    where: {
+      id: { in: items.map((item) => item.id) },
+      // Guards against a stale cart buying a deleted or hidden product.
+      isActive: true,
+      isDisabled: false,
+    },
+    select: {
+      id: true,
+      name: true,
+      Prices: { select: { price: true }, where: { isActive: true } },
+    },
+  });
+
+  return items.map((item) => {
+    const product = products.find(({ id }) => id === item.id);
+    const price = product?.Prices[0]?.price;
+    if (!product || !price) {
+      throw new InventoryError({
+        cause: "product_not_found",
+        message: "A product in your cart is no longer available",
+      });
+    }
+    if (!price.equals(item.price)) {
+      throw new ValueError({
+        cause: "invalid_value",
+        message: `The price of ${product.name} has changed. Remove it from your cart and add it again.`,
+      });
+    }
+    return { ...item, price, totalPrice: price.times(item.quantity) };
+  });
 };

@@ -1,8 +1,10 @@
 import { AdminTitle } from "@/components/ui/AdminTitle";
 import { CustomerWishes } from "@/components/ui/CustomerWishes";
+import { requireAdminPage } from "@/server/auth/requireAdminPage";
 import { getWishes } from "@/server/db/queries/wish";
 
 const WishAdmin = async () => {
+  await requireAdminPage();
   const wishlist = await getWishes();
 
   return (

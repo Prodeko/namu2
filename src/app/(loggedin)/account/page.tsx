@@ -19,13 +19,13 @@ import { RfidSetupFlow } from "@/components/ui/modal/flows/RfidSetupFlow";
 import { performLogout } from "@/lib/clientLogout";
 import { getCurrentUserBalance } from "@/server/actions/account/getBalance";
 import {
+  getOwnMigrationStatus,
+  getOwnProfile,
+} from "@/server/actions/account/getProfile";
+import {
   beginKeycloakLink,
   getKeycloakLinkStatus,
 } from "@/server/actions/auth/linkKeycloak";
-import {
-  getCurrentUser,
-  getCurrentUserMigrationStatus,
-} from "@/server/db/queries/account";
 
 const AccountPage = () => {
   const pathName = usePathname();
@@ -60,12 +60,10 @@ const AccountPage = () => {
   };
 
   const refreshNfcStatus = async () => {
-    const user = await getCurrentUser();
+    const user = await getOwnProfile();
     if (user.ok) {
-      setCurrentUser(user.user.firstName);
-      setNfcConnectionStatus(
-        user.user.nfcSerialHash ? "Connected" : "Disconnected",
-      );
+      setCurrentUser(user.firstName);
+      setNfcConnectionStatus(user.hasRfidTag ? "Connected" : "Disconnected");
     } else {
       setNfcConnectionStatus("Disconnected");
     }
@@ -76,7 +74,7 @@ const AccountPage = () => {
     getCurrentUserBalance().then((balance) => {
       setUserBalance(formatCurrency(balance));
     });
-    getCurrentUserMigrationStatus().then((migrated) => {
+    getOwnMigrationStatus().then((migrated) => {
       setUserMigrated(migrated);
     });
     getKeycloakLinkStatus().then((status) => {

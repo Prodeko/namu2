@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAdminSession } from "@/server/auth/requireAdmin";
 import { db } from "@/server/db/prisma";
 import { WishStatus } from "@prisma/client";
 
@@ -7,7 +8,10 @@ import { WishStatus } from "@prisma/client";
  * Get the total number of wishes in the database
  * @returns {Promise<number>} The number of wishes in the database
  */
-export const getWishCount = async () => db.wish.count();
+export const getWishCount = async () => {
+  await requireAdminSession();
+  return db.wish.count();
+};
 
 type WishCountData = {
   [key in WishStatus]: number;
@@ -18,6 +22,7 @@ type WishCountData = {
  * @returns {Promise<number>} The number of fulfilled wishes in the database
  */
 export const getWishCountByStatus = async (): Promise<WishCountData> => {
+  await requireAdminSession();
   const wishCounts = await db.wish.groupBy({
     by: ["status"],
     _count: {

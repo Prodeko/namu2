@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAdminSession } from "@/server/auth/requireAdmin";
 import { db } from "@/server/db/prisma";
 import { Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
@@ -30,6 +31,7 @@ export const getSalesDataGroupedByProduct = async (
   startDate: Date,
   endDate: Date,
 ): Promise<SalesData[]> => {
+  await requireAdminSession();
   if (endDate <= startDate) {
     throw new Error("endDate must be after startDate");
   }
@@ -104,6 +106,7 @@ export const getSalesTimeseries = async (
   unit: TimeUnit,
   productId?: number,
 ): Promise<TimeseriesDatapoint[]> => {
+  await requireAdminSession();
   if (!timeUnits.includes(unit)) {
     throw new Error(`Unknown time unit: ${unit}`);
   }
@@ -136,6 +139,7 @@ export const getSalesStats = async (
   endDate: Date,
   productId?: number,
 ): Promise<TransactionStats> => {
+  await requireAdminSession();
   const [row] = await db.$queryRaw<
     { amount: bigint; sum: Decimal; average: Decimal }[]
   >`
