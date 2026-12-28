@@ -7,11 +7,13 @@ import {
   UpdateProductFormState,
   updateProductDetailsParser,
 } from "@/common/types";
+import { requireAdminSession } from "@/server/auth/requireAdmin";
 import { db } from "@/server/db/prisma";
 import { createProduct, updateProduct } from "@/server/db/queries/product";
-import { ValueError } from "@/server/exceptions/exception";
+import { InvalidSessionError, ValueError } from "@/server/exceptions/exception";
 import { PrismaClient } from "@prisma/client";
 
+/** Create a product, or update it when `id` is given. Admin only. */
 export const createProductAction = async (
   prevState: UpdateProductFormState,
   formData: FormData,
@@ -44,6 +46,8 @@ export const createProductAction = async (
 
   const isNewProduct = formId === null;
   try {
+    await requireAdminSession();
+
     if (!formName) {
       throw new ValueError({
         cause: "missing_value",
@@ -105,7 +109,9 @@ export const createProductAction = async (
     return {
       ...prevState,
       message:
-        error instanceof ValueError ? error.message : "Unknown error occurred",
+        error instanceof ValueError || error instanceof InvalidSessionError
+          ? error.message
+          : "Unknown error occurred",
     };
   }
 

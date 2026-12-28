@@ -9,7 +9,7 @@ import { FatButton } from "@/components/ui/Buttons/FatButton";
 import { InputWithLabel } from "@/components/ui/Input";
 import { RadioInput } from "@/components/ui/RadioInput";
 import { deleteWish } from "@/server/actions/admin/deleteWish";
-import { editWish } from "@/server/db/queries/wish";
+import { editWishAction } from "@/server/actions/admin/editWish";
 import { WishStatus } from "@prisma/client";
 
 import { Modal } from "../Modal";
@@ -36,7 +36,7 @@ const WishReplyContent = ({ wish }: { wish: WishObject }) => {
   };
 
   const submitDecision = async () => {
-    await editWish(wish.id, decision, message);
+    await editWishAction(wish.id, decision, message);
     nav.close();
   };
 

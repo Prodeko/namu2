@@ -14,7 +14,10 @@ const adminUrls = [...protectedUrls, "/admin"];
 const superadminUrls = ["/admin/superadmin", "/admin/announcements"];
 
 const resolveRole = async (req: NextRequest): Promise<AppRole | undefined> => {
-  const token = await getToken({ req, secret: process.env.AUTH_SECRET });
+  // A token that cannot be read counts as signed out.
+  const token = await getToken({ req, secret: process.env.AUTH_SECRET }).catch(
+    () => null,
+  );
 
   // A session is only authenticated once it is linked to a namu account.
   if (typeof token?.userId !== "number") {
@@ -54,7 +57,7 @@ export async function middleware(req: NextRequest) {
 
   // This prevents redirect back to shop / admin landing page after logout
   const isLoggingOut = queryParams.has("loggedOut");
-  if (isLoggingOut) {
+  if (isLoggingOut && isPublicPage) {
     return NextResponse.next();
   }
 
@@ -100,13 +103,8 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    {
-      source:
-        "/((?!api|_next/static|_next/image|.well-known|favicon.ico|public|manifest.webmanifest|web-app-manifest).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
+    // Prefetches are included: request headers are set by the client, so they
+    // must not decide whether access is checked.
+    "/((?!api|_next/static|_next/image|.well-known|favicon.ico|public|manifest.webmanifest|web-app-manifest).*)",
   ],
 };

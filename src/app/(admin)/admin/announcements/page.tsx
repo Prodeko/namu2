@@ -1,15 +1,11 @@
-import { redirect } from "next/navigation";
-
-import { getAppSession } from "@/auth/session";
 import { getAnnouncementStats } from "@/server/actions/announcements/getAnnouncementStats";
+import { requireSuperadminPage } from "@/server/auth/requireAdminPage";
 import { db } from "@/server/db/prisma";
-import { Role } from "@prisma/client";
 
 import { AnnouncementAdminList } from "./AnnouncementAdminList";
 
 const AnnouncementsAdminPage = async () => {
-  const session = await getAppSession();
-  if (session?.user?.role !== Role.SUPERADMIN) redirect("/admin/edit-products");
+  await requireSuperadminPage();
 
   const [settings, stats] = await Promise.all([
     db.announcementSetting.findMany({ select: { id: true, isActive: true } }),

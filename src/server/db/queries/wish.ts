@@ -1,5 +1,3 @@
-"use server";
-
 import { revalidatePath } from "next/cache";
 
 import { UserWishObject, WishObject } from "@/common/types";

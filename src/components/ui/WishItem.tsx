@@ -5,8 +5,7 @@ import { HiCheck, HiHeart, HiOutlineHeart, HiX } from "react-icons/hi";
 import { HiPencil } from "react-icons/hi2";
 
 import { UserWishObject, WishObject } from "@/common/types";
-import { getCurrentUser } from "@/server/db/queries/account";
-import { getWishById, toggleLike } from "@/server/db/queries/wish";
+import { toggleWishLikeAction } from "@/server/actions/wish/toggleWishLike";
 import { ValueError } from "@/server/exceptions/exception";
 
 import { showModal } from "./modal";
@@ -92,26 +91,11 @@ export const WishItem = (props: Props) => {
 
   const handleLike = async () => {
     try {
-      const user = await getCurrentUser();
-      if (!user.ok) {
-        throw new ValueError({
-          cause: "missing_value",
-          message: "User not found",
-        });
-      }
-      const wishOperation = await toggleLike(user.user.id, wish.id);
-      if (!wishOperation.ok) {
-        throw new ValueError({
-          cause: "missing_value",
-          message: `There was an error while toggling the like on wish ${wish.id}",`,
-        });
-      }
-
-      const updatedWish = await getWishById(wish.id);
+      const updatedWish = await toggleWishLikeAction(wish.id);
       if (!updatedWish.ok) {
         throw new ValueError({
           cause: "missing_value",
-          message: `Wish with id ${wish.id} not found`,
+          message: `There was an error while toggling the like on wish ${wish.id}",`,
         });
       }
 
