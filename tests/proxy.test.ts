@@ -14,13 +14,11 @@ let run: (path: string, headers?: HeadersInit) => Promise<string>;
 let matchers: unknown[];
 
 before(async () => {
-  const { middleware, config } = await import("../src/middleware");
+  const { proxy, config } = await import("../src/proxy");
   matchers = config.matcher;
-  /** Where the middleware sends a request: a redirect path or "next". */
+  /** Where the proxy sends a request: a redirect path or "next". */
   run = async (path, headers) => {
-    const response = await middleware(
-      new NextRequest(BASE + path, { headers }),
-    );
+    const response = await proxy(new NextRequest(BASE + path, { headers }));
     const location = response.headers.get("location");
     return location ? new URL(location).pathname : "next";
   };
