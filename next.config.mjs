@@ -9,6 +9,9 @@ await import("./src/env/client.mjs");
 const config = {
   // Emit .next/standalone with only the files the server needs, for a small image
   output: "standalone",
+  // Keep `next dev` from writing an AGENTS.md into the repo
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   images: {
     remotePatterns: [
       {
