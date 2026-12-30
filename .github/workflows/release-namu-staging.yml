@@ -1,0 +1,23 @@
+name: Release namu-staging to the cluster
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    # Azure refuses the release identity to a run of any other branch.
+    if: github.ref == 'refs/heads/staging'
+    permissions:
+      id-token: write
+      contents: read
+    uses: Prodeko/release-workflow/.github/workflows/release.yml@main
+    with:
+      app: namu-staging
+      image: namukilke/namukilke
+      client-id: ${{ vars.CLUSTER_RELEASE_CLIENT_ID_NAMU_STAGING }}
+      build-args: |
+        NEXT_PUBLIC_URL_PROD=https://staging.namu.prodeko.org
+        NEXT_PUBLIC_AZURE_BLOB_CONTAINER_NAME=staging
+        NEXT_PUBLIC_STRIPE_TESTMODE_PUBLISHABLE_KEY=pk_test_51QAReiBB8RRZk9dGURM3HNpdM6XqF06i4W4G4UE802y1o4Rgz4Eakw9YU9XucuMYVBPVNXheV65ryYMBEkr3D1K000lROPryCE
