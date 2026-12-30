@@ -58,6 +58,7 @@ Projektin väriteema on helposti muokattavissa `tailwind.config.ts`-tiedostosta.
 - `pnpm check` ajaa testit, tyyppitarkistuksen, linttauksen ja formatoinnin tarkistuksen rinnakkain.
 - Pull requestissa ajetaan testit ja tyyppitarkistus sekä buildataan Docker-image, jota ei julkaista (`.github/workflows/pr.yml`).
 - Push `staging`- tai `production`-haaraan buildaa imagen ja deployaa sen (`.github/workflows/deploy.yml`).
+- Kubernetes-klusteriin julkaistaan käsin GitHub Actionsissa: "Release namu to the cluster" ajetaan `production`-haarasta ja "Release namu-staging to the cluster" `staging`-haarasta. Imageen upotettavat `NEXT_PUBLIC`-arvot ovat näiden workflow-tiedostoissa. Klusterin kuvaa [Prodeko/infrastructure](https://github.com/Prodeko/infrastructure).
 
 ### State
 
